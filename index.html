@@ -122,13 +122,22 @@
   .item .del { border: none; background: none; color: var(--muted); padding: 6px; font-size: 18px; }
   .empty { color: var(--muted); text-align: center; padding: 22px 12px; }
 
-  .cat { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .cat { padding: 14px 16px; border-bottom: 1px solid var(--line); }
   .cat:last-child { border-bottom: none; }
+  .cat .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .cat .n { font-weight: 600; }
-  .cat .p { color: var(--muted); font-size: 13px; }
-  .cat .a { font-weight: 700; text-align: right; grid-row: span 2; align-self: center; font-size: 18px; }
-  .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-  .bar span { display: block; height: 100%; background: var(--brand); }
+  .cat .n small { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 4px; }
+  .cat .a { font-weight: 700; white-space: nowrap; }
+  .cat .a small { display: block; text-align: right; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .cat .p { color: var(--muted); font-size: 13px; margin-top: 6px; display: flex; justify-content: space-between; }
+  .bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; margin-top: 8px; }
+  .bar span { display: block; height: 100%; border-radius: 6px; background: var(--ok); transition: width .35s ease; }
+  .bar.mid span { background: var(--ahorro); }
+  .bar.over span { background: var(--danger); }
+  .cat .over-msg { color: var(--danger); font-weight: 600; }
+  .chips.wrap { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .chip.cat-chip.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--card)); }
+  .item[data-edit] { cursor: pointer; }
 
   .edit-row { display: grid; grid-template-columns: 1fr 84px 40px; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
   .edit-row:last-child { border-bottom: none; }
@@ -249,6 +258,14 @@
       <div class="amount num" id="r-usable">0,00 €</div>
       <div class="note" id="r-explain" style="text-align:center"></div>
     </div>
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:8px">Las barras cuentan los gastos de…</div>
+      <div class="seg" id="r-period">
+        <button data-period="mes">Este mes</button>
+        <button data-period="manual">Desde una fecha</button>
+      </div>
+      <div id="r-period-info" class="note"></div>
+    </div>
     <h2 class="section" style="display:flex;justify-content:space-between;align-items:center">
       <span>Cuánto puedo gastar en…</span>
       <button class="btn small" id="cat-edit-toggle">Editar</button>
@@ -295,7 +312,7 @@
     <div class="card">
       <button class="btn block" style="color:var(--danger)" id="wipe">Borrar todos los datos</button>
     </div>
-    <p class="note" style="text-align:center;margin:18px 0">Banco María · v1</p>
+    <p class="note" style="text-align:center;margin:18px 0">Banco María · v2</p>
   </section>
 </main>
 
@@ -326,8 +343,8 @@
     <label class="f">Concepto</label>
     <input type="text" id="m-concept" placeholder="Ej.: nómina, compra, cumpleaños…" maxlength="60" autocomplete="off">
     <div id="m-cat-wrap">
-      <label class="f">Categoría (opcional)</label>
-      <select id="m-cat"></select>
+      <label class="f">¿En qué lo has gastado?</label>
+      <div class="chips wrap" id="m-cats"></div>
     </div>
     <label class="f">Fecha</label>
     <input type="date" id="m-date">
@@ -335,6 +352,7 @@
       <button class="btn" data-close>Cancelar</button>
       <button class="btn primary" id="m-save">Guardar</button>
     </div>
+    <button class="btn ghost block" id="m-delete" style="color:var(--danger);margin-top:10px" hidden>Borrar este movimiento</button>
   </div>
 </div>
 
@@ -453,7 +471,31 @@
     pending = Math.max(0, pending - (state.settings.pendingReset || 0));
     var spendable = bal.efectivo + bal.corriente;
     var usable = Math.max(0, spendable - pending);
-    return { bal: bal, pending: pending, spendable: spendable, usable: usable, total: bal.efectivo + bal.corriente + bal.ahorro };
+
+    // Gastado por categoría en el periodo (solo gastos de Efectivo o Corriente
+    // asignados a una categoría que sigue existiendo).
+    var start = periodStart();
+    var catIds = {};
+    state.settings.categories.forEach(function (x) { catIds[x.id] = true; });
+    var spent = {}, spentTotal = 0;
+    state.movements.forEach(function (m) {
+      if (m.type !== "gasto" || m.account === "ahorro" || !m.category || !catIds[m.category]) return;
+      if (m.date < start) return;
+      spent[m.category] = (spent[m.category] || 0) + m.amount;
+      spentTotal += m.amount;
+    });
+    // Presupuesto = lo que queda utilizable + lo que ya he gastado en categorías
+    // este periodo. Así el presupuesto no encoge al gastar: la barra se llena.
+    var budgetBase = usable + spentTotal;
+
+    return { bal: bal, pending: pending, spendable: spendable, usable: usable,
+             total: bal.efectivo + bal.corriente + bal.ahorro,
+             spent: spent, spentTotal: spentTotal, budgetBase: budgetBase, start: start };
+  }
+
+  function periodStart() {
+    if (state.settings.periodMode === "manual") return state.settings.periodStart || todayISO();
+    return todayISO().slice(0, 8) + "01";
   }
 
   // ---------- Pintar ----------
@@ -488,7 +530,7 @@
       val = TYPE_UI[m.type].sign + money(m.amount); icBg = accColor; icon = ACCS[m.account].icon;
     }
     var vColor = m.type === "ingreso" ? "var(--ok)" : (m.type === "gasto" ? "var(--danger)" : "var(--text)");
-    return '<div class="item">' +
+    return '<div class="item"' + (m.type !== "ajuste" ? ' data-edit="' + m.id + '"' : '') + '>' +
       '<div class="ic" style="background:' + icBg + '">' + icon + '</div>' +
       '<div class="main"><div class="t">' + esc(title) + '</div><div class="s">' + esc(sub) + ' · ' + niceDate(m.date) + '</div></div>' +
       '<div class="v num" style="color:' + vColor + '">' + val + '</div>' +
@@ -549,18 +591,39 @@
     setAmount($("r-usable"), c.usable);
     $("r-explain").innerHTML = "Efectivo + Corriente (" + money(c.spendable) + ")" +
       (c.pending > 0 ? "<br>menos lo pendiente de ahorrar (" + money(c.pending) + ")" : "") +
-      "<br>El Ahorro no cuenta: no se toca.";
+      "<br>El Ahorro no cuenta: no se toca." +
+      (c.spentTotal > 0 ? "<br>Presupuesto del periodo: " + money(c.budgetBase) + " (lo utilizable + lo ya gastado en categorías)" : "");
 
     var cats = state.settings.categories;
     var sum = cats.reduce(function (a, x) { return a + (Number(x.pct) || 0); }, 0);
     $("cat-edit-toggle").textContent = editingCats ? "Listo" : "Editar";
 
+    // Periodo
+    var manual = state.settings.periodMode === "manual";
+    document.querySelectorAll("#r-period button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.period === (manual ? "manual" : "mes"));
+    });
+    $("r-period-info").innerHTML = manual
+      ? 'Desde el ' + niceDate(c.start) + '. <button class="btn small" id="r-restart" style="margin-top:8px">Empezar de nuevo hoy</button>'
+      : 'Las barras se vacían solas el día 1 de cada mes.';
+
     if (!editingCats) {
       $("cats").innerHTML = cats.length ? cats.map(function (x) {
-        var amt = Math.floor(c.usable * (Number(x.pct) || 0) / 100);
-        return '<div class="cat"><div class="n">' + esc(x.name) + '</div><div class="a num">' + money(amt) + '</div>' +
-          '<div class="p">' + (Number(x.pct) || 0) + ' %</div>' +
-          '<div class="bar"><span style="width:' + Math.min(100, Number(x.pct) || 0) + '%"></span></div></div>';
+        var pct = Number(x.pct) || 0;
+        var budget = Math.floor(c.budgetBase * pct / 100);
+        var used = c.spent[x.id] || 0;
+        var left = budget - used;
+        var fill = budget > 0 ? Math.min(100, used / budget * 100) : (used > 0 ? 100 : 0);
+        var cls = (used > budget) ? "over" : (fill >= 80 ? "mid" : "");
+        var right = left >= 0
+          ? money(left) + '<small>te quedan</small>'
+          : '<span class="over-msg">−' + money(-left) + '</span><small>te has pasado</small>';
+        return '<div class="cat">' +
+          '<div class="top"><div class="n">' + esc(x.name || "Sin nombre") + '<small>' + pct + ' %</small></div>' +
+          '<div class="a num">' + right + '</div></div>' +
+          '<div class="bar ' + cls + '"><span style="width:' + fill.toFixed(1) + '%"></span></div>' +
+          '<div class="p num"><span>Gastado ' + money(used) + '</span><span>de ' + money(budget) + '</span></div>' +
+        '</div>';
       }).join("") : '<div class="empty">No hay categorías. Pulsa «Editar» para añadir.</div>';
     } else {
       $("cats").innerHTML = cats.map(function (x) {
@@ -573,10 +636,25 @@
 
     var rest = 100 - sum, msg;
     if (sum > 100) msg = '<p class="warn" style="text-align:center">Los porcentajes suman ' + sum + ' %. Bájalos hasta 100 %.</p>';
-    else if (rest > 0) msg = '<p class="note" style="text-align:center">Sin asignar: ' + rest + ' % (' + money(Math.floor(c.usable * rest / 100)) + ')</p>';
+    else if (rest > 0) msg = '<p class="note" style="text-align:center">Sin asignar: ' + rest + ' % (' + money(Math.floor(c.budgetBase * rest / 100)) + ')</p>';
     else msg = '<p class="note" style="text-align:center">Reparto completo: 100 %</p>';
     $("cat-sum").innerHTML = msg;
   }
+
+  $("r-period").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-period]"); if (!b) return;
+    if (b.dataset.period === "manual" && state.settings.periodMode !== "manual") {
+      state.settings.periodMode = "manual";
+      if (!state.settings.periodStart) state.settings.periodStart = todayISO().slice(0, 8) + "01";
+    } else if (b.dataset.period === "mes") state.settings.periodMode = "mes";
+    save(); render();
+  });
+  $("r-period-info").addEventListener("click", function (e) {
+    if (e.target.id !== "r-restart") return;
+    if (!confirm("¿Vaciar las barras y empezar a contar desde hoy? No se borra ningún movimiento.")) return;
+    state.settings.periodStart = todayISO();
+    save(); render(); toast("Barras a cero desde hoy");
+  });
 
   var adjAcc = "efectivo";
   function renderAjustes(c) {
@@ -612,21 +690,43 @@
   });
 
   // ---------- Nuevo movimiento ----------
-  var mv = { type: "ingreso", account: null, to: null };
+  var mv = { type: "ingreso", account: null, to: null, category: null, editId: null };
 
-  function openMove(type) {
-    mv = { type: type, account: null, to: null };
-    $("m-amount").value = "";
-    $("m-concept").value = "";
-    $("m-date").value = todayISO();
-    var opts = '<option value="">— Ninguna —</option>' + state.settings.categories.map(function (x) {
-      return '<option value="' + x.id + '">' + esc(x.name) + '</option>';
-    }).join("");
-    $("m-cat").innerHTML = opts;
+  function openMove(type, existing) {
+    if (existing) {
+      mv = { type: existing.type, account: existing.account, to: existing.to || null,
+             category: existing.category || null, editId: existing.id };
+      $("m-amount").value = toInput(existing.amount);
+      $("m-concept").value = existing.concept || "";
+      $("m-date").value = existing.date;
+    } else {
+      mv = { type: type, account: null, to: null, category: null, editId: null };
+      $("m-amount").value = "";
+      $("m-concept").value = "";
+      $("m-date").value = todayISO();
+    }
+    $("m-delete").hidden = !existing;
     paintMove();
     openSheet("sheet-move");
-    setTimeout(function () { $("m-amount").focus(); }, 60);
+    if (!existing) setTimeout(function () { $("m-amount").focus(); }, 60);
   }
+
+  function paintCats() {
+    var cats = state.settings.categories;
+    if (mv.category && !cats.some(function (x) { return x.id === mv.category; })) mv.category = null;
+    var c = compute();
+    $("m-cats").innerHTML = cats.map(function (x) {
+      var budget = Math.floor(c.budgetBase * (Number(x.pct) || 0) / 100);
+      var left = budget - (c.spent[x.id] || 0);
+      return '<button type="button" class="chip cat-chip' + (mv.category === x.id ? " on" : "") + '" data-cat="' + x.id + '">' +
+        esc(x.name || "Sin nombre") + '<small class="num"' + (left < 0 ? ' style="color:var(--danger)"' : '') + '>quedan ' + money(left) + '</small></button>';
+    }).join("") +
+      '<button type="button" class="chip cat-chip' + (mv.category === null ? " on" : "") + '" data-cat="">Ninguna<small>no cuenta</small></button>';
+  }
+  $("m-cats").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-cat]"); if (!b) return;
+    mv.category = b.dataset.cat || null; paintCats();
+  });
 
   function paintMove() {
     var bal = compute().bal;
@@ -639,13 +739,14 @@
       $("m-to").innerHTML = chipsHTML(mv.to, bal);
     }
     $("m-cat-wrap").hidden = mv.type !== "gasto";
+    if (mv.type === "gasto") paintCats();
     var w = "";
     if (mv.account === "ahorro" && (mv.type === "gasto" || mv.type === "traspaso"))
       w = '<p class="warn">⚠ Vas a sacar dinero del Ahorro, que debería ser intocable.</p>';
     $("m-warn").innerHTML = w;
     var saveBtn = $("m-save");
     saveBtn.className = "btn " + (mv.type === "ingreso" ? "in" : mv.type === "gasto" ? "out" : "primary");
-    saveBtn.textContent = mv.type === "ingreso" ? "Guardar ingreso" : mv.type === "gasto" ? "Guardar gasto" : "Guardar traspaso";
+    saveBtn.textContent = mv.editId ? "Guardar cambios" : mv.type === "ingreso" ? "Guardar ingreso" : mv.type === "gasto" ? "Guardar gasto" : "Guardar traspaso";
   }
 
   $("m-type").addEventListener("click", function (e) {
@@ -670,7 +771,24 @@
     var date = $("m-date").value || todayISO();
     var m = { id: uid(), type: mv.type, amount: amount, account: mv.account, date: date, concept: $("m-concept").value.trim() };
     if (mv.type === "traspaso") m.to = mv.to;
-    if (mv.type === "gasto" && $("m-cat").value) m.category = $("m-cat").value;
+    if (mv.type === "gasto" && mv.category) m.category = mv.category;
+
+    if (mv.editId) {
+      var idx = -1;
+      state.movements.forEach(function (x, i) { if (x.id === mv.editId) idx = i; });
+      if (idx < 0) { closeSheet("sheet-move"); return; }
+      var old = state.movements[idx];
+      m.id = old.id;
+      if (m.type === "ingreso" && m.account !== "ahorro") {
+        // Mantiene la recomendación original si no cambia la cantidad ni la cuenta.
+        m.rec = (old.type === "ingreso" && old.amount === m.amount && old.account === m.account && typeof old.rec === "number")
+          ? old.rec : Math.round(amount * (Number(state.settings.savePct) || 0) / 100);
+      }
+      state.movements[idx] = m;
+      save(); closeSheet("sheet-move"); render(); toast("Cambios guardados");
+      return;
+    }
+
     var rec = 0;
     if (mv.type === "ingreso" && mv.account !== "ahorro") {
       rec = Math.round(amount * (Number(state.settings.savePct) || 0) / 100);
@@ -683,6 +801,20 @@
     if (rec > 0) openRec(rec, mv.account, amount);
     else toast("Guardado");
   };
+
+  $("m-delete").onclick = function () {
+    var m = state.movements.filter(function (x) { return x.id === mv.editId; })[0];
+    if (!m || !confirm("¿Borrar este movimiento de " + money(Math.abs(m.amount)) + "?")) return;
+    state.movements = state.movements.filter(function (x) { return x.id !== m.id; });
+    save(); closeSheet("sheet-move"); render(); toast("Movimiento borrado");
+  };
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-del]")) return;
+    var it = e.target.closest("[data-edit]"); if (!it) return;
+    var m = state.movements.filter(function (x) { return x.id === it.dataset.edit; })[0];
+    if (m) openMove(m.type, m);
+  });
 
   // ---------- Recomendación de ahorro ----------
   var recFrom = "corriente";
@@ -750,7 +882,7 @@
     var rest = 100 - sum;
     $("cat-sum").innerHTML = sum > 100
       ? '<p class="warn" style="text-align:center">Los porcentajes suman ' + sum + ' %. Bájalos hasta 100 %.</p>'
-      : rest > 0 ? '<p class="note" style="text-align:center">Sin asignar: ' + rest + ' % (' + money(Math.floor(c.usable * rest / 100)) + ')</p>'
+      : rest > 0 ? '<p class="note" style="text-align:center">Sin asignar: ' + rest + ' % (' + money(Math.floor(c.budgetBase * rest / 100)) + ')</p>'
       : '<p class="note" style="text-align:center">Reparto completo: 100 %</p>';
   }
   $("cats").addEventListener("click", function (e) {
