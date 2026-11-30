@@ -1,6 +1,6 @@
 // Permite abrir la app sin conexión. Primero intenta la red (para recibir
 // actualizaciones) y, si no hay, usa la copia guardada.
-const CACHE = "banco-maria-v2";
+const CACHE = "banco-maria-v3";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

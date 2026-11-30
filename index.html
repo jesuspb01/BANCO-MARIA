@@ -258,14 +258,6 @@
       <div class="amount num" id="r-usable">0,00 €</div>
       <div class="note" id="r-explain" style="text-align:center"></div>
     </div>
-    <div class="card">
-      <div style="font-weight:600;margin-bottom:8px">Las barras cuentan los gastos de…</div>
-      <div class="seg" id="r-period">
-        <button data-period="mes">Este mes</button>
-        <button data-period="manual">Desde una fecha</button>
-      </div>
-      <div id="r-period-info" class="note"></div>
-    </div>
     <h2 class="section" style="display:flex;justify-content:space-between;align-items:center">
       <span>Cuánto puedo gastar en…</span>
       <button class="btn small" id="cat-edit-toggle">Editar</button>
@@ -312,7 +304,7 @@
     <div class="card">
       <button class="btn block" style="color:var(--danger)" id="wipe">Borrar todos los datos</button>
     </div>
-    <p class="note" style="text-align:center;margin:18px 0">Banco María · v2</p>
+    <p class="note" style="text-align:center;margin:18px 0">Banco María · v3</p>
   </section>
 </main>
 
@@ -472,30 +464,24 @@
     var spendable = bal.efectivo + bal.corriente;
     var usable = Math.max(0, spendable - pending);
 
-    // Gastado por categoría en el periodo (solo gastos de Efectivo o Corriente
-    // asignados a una categoría que sigue existiendo).
-    var start = periodStart();
+    // Gastado por categoría, sin periodos ni reinicios (solo gastos de Efectivo
+    // o Corriente asignados a una categoría que sigue existiendo).
     var catIds = {};
     state.settings.categories.forEach(function (x) { catIds[x.id] = true; });
     var spent = {}, spentTotal = 0;
     state.movements.forEach(function (m) {
       if (m.type !== "gasto" || m.account === "ahorro" || !m.category || !catIds[m.category]) return;
-      if (m.date < start) return;
       spent[m.category] = (spent[m.category] || 0) + m.amount;
       spentTotal += m.amount;
     });
-    // Presupuesto = lo que queda utilizable + lo que ya he gastado en categorías
-    // este periodo. Así el presupuesto no encoge al gastar: la barra se llena.
+    // Presupuesto = lo que queda utilizable + lo ya gastado en categorías.
+    // Un gasto no cambia el presupuesto (solo llena su barra); un ingreso lo
+    // amplía y pasar dinero a Ahorro lo reduce. Se ajusta solo, sin reinicios.
     var budgetBase = usable + spentTotal;
 
     return { bal: bal, pending: pending, spendable: spendable, usable: usable,
              total: bal.efectivo + bal.corriente + bal.ahorro,
-             spent: spent, spentTotal: spentTotal, budgetBase: budgetBase, start: start };
-  }
-
-  function periodStart() {
-    if (state.settings.periodMode === "manual") return state.settings.periodStart || todayISO();
-    return todayISO().slice(0, 8) + "01";
+             spent: spent, spentTotal: spentTotal, budgetBase: budgetBase };
   }
 
   // ---------- Pintar ----------
@@ -592,20 +578,11 @@
     $("r-explain").innerHTML = "Efectivo + Corriente (" + money(c.spendable) + ")" +
       (c.pending > 0 ? "<br>menos lo pendiente de ahorrar (" + money(c.pending) + ")" : "") +
       "<br>El Ahorro no cuenta: no se toca." +
-      (c.spentTotal > 0 ? "<br>Presupuesto del periodo: " + money(c.budgetBase) + " (lo utilizable + lo ya gastado en categorías)" : "");
+      (c.spentTotal > 0 ? "<br>Presupuesto para repartir: " + money(c.budgetBase) + " (lo utilizable + lo ya gastado en categorías)" : "");
 
     var cats = state.settings.categories;
     var sum = cats.reduce(function (a, x) { return a + (Number(x.pct) || 0); }, 0);
     $("cat-edit-toggle").textContent = editingCats ? "Listo" : "Editar";
-
-    // Periodo
-    var manual = state.settings.periodMode === "manual";
-    document.querySelectorAll("#r-period button").forEach(function (b) {
-      b.classList.toggle("on", b.dataset.period === (manual ? "manual" : "mes"));
-    });
-    $("r-period-info").innerHTML = manual
-      ? 'Desde el ' + niceDate(c.start) + '. <button class="btn small" id="r-restart" style="margin-top:8px">Empezar de nuevo hoy</button>'
-      : 'Las barras se vacían solas el día 1 de cada mes.';
 
     if (!editingCats) {
       $("cats").innerHTML = cats.length ? cats.map(function (x) {
@@ -641,20 +618,6 @@
     $("cat-sum").innerHTML = msg;
   }
 
-  $("r-period").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-period]"); if (!b) return;
-    if (b.dataset.period === "manual" && state.settings.periodMode !== "manual") {
-      state.settings.periodMode = "manual";
-      if (!state.settings.periodStart) state.settings.periodStart = todayISO().slice(0, 8) + "01";
-    } else if (b.dataset.period === "mes") state.settings.periodMode = "mes";
-    save(); render();
-  });
-  $("r-period-info").addEventListener("click", function (e) {
-    if (e.target.id !== "r-restart") return;
-    if (!confirm("¿Vaciar las barras y empezar a contar desde hoy? No se borra ningún movimiento.")) return;
-    state.settings.periodStart = todayISO();
-    save(); render(); toast("Barras a cero desde hoy");
-  });
 
   var adjAcc = "efectivo";
   function renderAjustes(c) {
