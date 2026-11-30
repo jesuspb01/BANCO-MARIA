@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Banco María">
+<meta name="robots" content="noindex, nofollow">
+<title>Banco María</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --card: #ffffff;
+    --text: #17202b;
+    --muted: #6b7684;
+    --line: #e3e7ec;
+    --brand: #1f3a5f;
+    --efectivo: #1f8a5b;
+    --corriente: #2563c9;
+    --ahorro: #b7791f;
+    --danger: #c53030;
+    --ok: #1f8a5b;
+    --radius: 18px;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141a;
+      --card: #19212b;
+      --text: #e9eef4;
+      --muted: #94a0ae;
+      --line: #2a3440;
+      --brand: #8fb4e6;
+      --efectivo: #3fbf85;
+      --corriente: #6b9cf0;
+      --ahorro: #e0a948;
+      --danger: #f07171;
+      --ok: #3fbf85;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px; line-height: 1.4;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--bg);
+    padding: calc(14px + env(safe-area-inset-top)) 18px 10px;
+    display: flex; align-items: baseline; justify-content: space-between;
+  }
+  header.top h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+  header.top .sub { color: var(--muted); font-size: 13px; }
+
+  main { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .card {
+    background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 16px; margin-bottom: 12px; border: 1px solid var(--line);
+  }
+  .total { text-align: center; padding: 20px 16px; }
+  .total .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+  .total .amount { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin-top: 4px; }
+
+  .acc { display: flex; align-items: center; gap: 14px; }
+  .acc .dot { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; color: #fff; font-size: 20px; }
+  .acc .name { font-weight: 600; }
+  .acc .hint { color: var(--muted); font-size: 13px; }
+  .acc .amount { margin-left: auto; font-size: 21px; font-weight: 700; }
+  .acc.efectivo .dot { background: var(--efectivo); }
+  .acc.corriente .dot { background: var(--corriente); }
+  .acc.ahorro .dot { background: var(--ahorro); }
+  .neg { color: var(--danger); }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 14px; }
+  .actions.three { grid-template-columns: 1fr 1fr 1fr; }
+  .btn {
+    border: none; border-radius: 14px; padding: 14px 12px; font-weight: 600;
+    background: var(--card); border: 1px solid var(--line);
+  }
+  .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #0f141a; } }
+  .btn.in { background: var(--ok); color: #fff; border-color: var(--ok); }
+  .btn.out { background: var(--danger); color: #fff; border-color: var(--danger); }
+  @media (prefers-color-scheme: dark) { .btn.in, .btn.out { color: #0f141a; } }
+  .btn.ghost { background: transparent; }
+  .btn.small { padding: 8px 12px; font-size: 14px; border-radius: 10px; }
+  .btn.block { width: 100%; }
+
+  .banner {
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px;
+    background: color-mix(in srgb, var(--ahorro) 14%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--ahorro) 40%, transparent);
+  }
+  .banner strong { display: block; margin-bottom: 4px; }
+  .banner .row { display: flex; gap: 8px; margin-top: 10px; }
+
+  h2.section { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 18px 4px 8px; font-weight: 600; }
+
+  .list { padding: 0; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: none; }
+  .item .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; font-size: 15px; color: #fff; }
+  .item .main { min-width: 0; flex: 1; }
+  .item .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .s { color: var(--muted); font-size: 13px; }
+  .item .v { font-weight: 700; white-space: nowrap; }
+  .item .del { border: none; background: none; color: var(--muted); padding: 6px; font-size: 18px; }
+  .empty { color: var(--muted); text-align: center; padding: 22px 12px; }
+
+  .cat { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .cat:last-child { border-bottom: none; }
+  .cat .n { font-weight: 600; }
+  .cat .p { color: var(--muted); font-size: 13px; }
+  .cat .a { font-weight: 700; text-align: right; grid-row: span 2; align-self: center; font-size: 18px; }
+  .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--brand); }
+
+  .edit-row { display: grid; grid-template-columns: 1fr 84px 40px; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .edit-row:last-child { border-bottom: none; }
+
+  input[type=text], input[type=date], input[type=number], input.amount, select {
+    width: 100%; padding: 12px 12px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--bg); outline: none;
+  }
+  input:focus, select:focus { border-color: var(--brand); }
+  label.f { display: block; font-size: 13px; color: var(--muted); margin: 12px 2px 6px; }
+  .pct-wrap { position: relative; }
+  .pct-wrap input { padding-right: 28px; }
+  .pct-wrap::after { content: "%"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+  .seg button { border: none; background: none; padding: 9px 6px; border-radius: 9px; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+
+  .chips { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .chip { border: 2px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 4px; font-weight: 600; font-size: 14px; text-align: center; }
+  .chip small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .chip.on.efectivo { border-color: var(--efectivo); background: color-mix(in srgb, var(--efectivo) 12%, var(--card)); }
+  .chip.on.corriente { border-color: var(--corriente); background: color-mix(in srgb, var(--corriente) 12%, var(--card)); }
+  .chip.on.ahorro { border-color: var(--ahorro); background: color-mix(in srgb, var(--ahorro) 12%, var(--card)); }
+
+  .big-amount { font-size: 32px; font-weight: 700; text-align: center; padding: 14px; }
+
+  nav.tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: var(--card); border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.tabs button { border: none; background: none; padding: 9px 4px 10px; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav.tabs button .i { font-size: 21px; line-height: 1; }
+  nav.tabs button.on { color: var(--brand); font-weight: 600; }
+
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; display: none; align-items: flex-end; justify-content: center; }
+  .sheet-bg.open { display: flex; }
+  .sheet {
+    background: var(--card); width: 100%; max-width: 560px; border-radius: 22px 22px 0 0;
+    padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow-y: auto;
+    animation: up .18s ease-out;
+  }
+  @keyframes up { from { transform: translateY(30px); opacity: .6; } to { transform: none; opacity: 1; } }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+  .sheet h3 { margin: 4px 0 6px; font-size: 19px; }
+  .sheet .foot { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 18px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 13px; color: var(--muted); margin: 6px 2px 0; }
+  .warn { color: var(--danger); font-size: 13px; margin-top: 6px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 30; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .setting:last-child { border-bottom: none; }
+  .setting .pct-wrap { width: 96px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1 id="title">Resumen</h1>
+  <span class="sub" id="today"></span>
+</header>
+
+<main>
+  <!-- RESUMEN -->
+  <section class="view active" id="v-resumen">
+    <div class="card total">
+      <div class="label">Todo mi dinero</div>
+      <div class="amount num" id="t-total">0,00 €</div>
+    </div>
+
+    <div class="card acc efectivo">
+      <div class="dot">💶</div>
+      <div><div class="name">Efectivo</div><div class="hint">Dinero en mano</div></div>
+      <div class="amount num" id="b-efectivo">0,00 €</div>
+    </div>
+    <div class="card acc corriente">
+      <div class="dot">🏦</div>
+      <div><div class="name">Cuenta corriente</div><div class="hint">Banco</div></div>
+      <div class="amount num" id="b-corriente">0,00 €</div>
+    </div>
+    <div class="card acc ahorro">
+      <div class="dot">🐷</div>
+      <div><div class="name">Ahorro</div><div class="hint">No se toca</div></div>
+      <div class="amount num" id="b-ahorro">0,00 €</div>
+    </div>
+
+    <div id="pending-banner"></div>
+
+    <div class="actions three">
+      <button class="btn in" data-new="ingreso">＋ Ingreso</button>
+      <button class="btn out" data-new="gasto">− Gasto</button>
+      <button class="btn" data-new="traspaso">⇄ Traspaso</button>
+    </div>
+
+    <h2 class="section">Últimos movimientos</h2>
+    <div class="card list" id="recent"></div>
+  </section>
+
+  <!-- MOVIMIENTOS -->
+  <section class="view" id="v-movimientos">
+    <div class="actions three">
+      <button class="btn in" data-new="ingreso">＋ Ingreso</button>
+      <button class="btn out" data-new="gasto">− Gasto</button>
+      <button class="btn" data-new="traspaso">⇄ Traspaso</button>
+    </div>
+    <div id="all-moves"></div>
+  </section>
+
+  <!-- REPARTO -->
+  <section class="view" id="v-reparto">
+    <div class="card total">
+      <div class="label">Dinero utilizable</div>
+      <div class="amount num" id="r-usable">0,00 €</div>
+      <div class="note" id="r-explain" style="text-align:center"></div>
+    </div>
+    <h2 class="section" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Cuánto puedo gastar en…</span>
+      <button class="btn small" id="cat-edit-toggle">Editar</button>
+    </h2>
+    <div class="card list" id="cats"></div>
+    <div id="cat-sum"></div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section class="view" id="v-ajustes">
+    <h2 class="section">Ahorro</h2>
+    <div class="card list">
+      <div class="setting">
+        <div><div style="font-weight:600">Porcentaje a ahorrar</div><div class="note" style="margin:0">De cada ingreso en efectivo o cuenta corriente</div></div>
+        <div class="pct-wrap"><input type="number" id="s-pct" min="0" max="100" step="1" inputmode="numeric"></div>
+      </div>
+      <div class="setting">
+        <div><div style="font-weight:600">Pendiente de ahorrar</div><div class="note" style="margin:0" id="s-pending"></div></div>
+        <button class="btn small" id="s-pending-reset">Poner a 0</button>
+      </div>
+    </div>
+
+    <h2 class="section">Saldos</h2>
+    <div class="card">
+      <div class="note" style="margin-top:0">Si un saldo no coincide con la realidad, escribe aquí el saldo real. Se guardará como un ajuste.</div>
+      <label class="f">Cuenta</label>
+      <div class="chips" id="adj-chips"></div>
+      <label class="f">Saldo real</label>
+      <input class="amount num" id="adj-amount" type="text" inputmode="decimal" placeholder="0,00">
+      <button class="btn primary block" style="margin-top:12px" id="adj-save">Guardar saldo</button>
+    </div>
+
+    <h2 class="section">Copia de seguridad</h2>
+    <div class="card">
+      <div class="note" style="margin-top:0">Los datos se guardan solo en este móvil (en este navegador). Haz una copia de vez en cuando por si borras el navegador o cambias de teléfono.</div>
+      <div class="actions" style="margin-top:12px;margin-bottom:0">
+        <button class="btn" id="exp">Descargar copia</button>
+        <button class="btn" id="imp">Restaurar copia</button>
+      </div>
+      <input type="file" id="imp-file" accept="application/json,.json" hidden>
+    </div>
+
+    <h2 class="section">Zona peligrosa</h2>
+    <div class="card">
+      <button class="btn block" style="color:var(--danger)" id="wipe">Borrar todos los datos</button>
+    </div>
+    <p class="note" style="text-align:center;margin:18px 0">Banco María · v1</p>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="on" data-tab="resumen"><span class="i">◉</span>Resumen</button>
+  <button data-tab="movimientos"><span class="i">☰</span>Movimientos</button>
+  <button data-tab="reparto"><span class="i">◔</span>Reparto</button>
+  <button data-tab="ajustes"><span class="i">⚙</span>Ajustes</button>
+</nav>
+
+<!-- Hoja: nuevo movimiento -->
+<div class="sheet-bg" id="sheet-move">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="seg" id="m-type">
+      <button data-type="ingreso">Ingreso</button>
+      <button data-type="gasto">Gasto</button>
+      <button data-type="traspaso">Traspaso</button>
+    </div>
+    <input class="amount num big-amount" id="m-amount" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off" style="margin-top:12px">
+    <label class="f" id="m-acc-label">¿En qué cuenta?</label>
+    <div class="chips" id="m-acc"></div>
+    <div id="m-to-wrap" hidden>
+      <label class="f">¿A qué cuenta?</label>
+      <div class="chips" id="m-to"></div>
+    </div>
+    <div id="m-warn"></div>
+    <label class="f">Concepto</label>
+    <input type="text" id="m-concept" placeholder="Ej.: nómina, compra, cumpleaños…" maxlength="60" autocomplete="off">
+    <div id="m-cat-wrap">
+      <label class="f">Categoría (opcional)</label>
+      <select id="m-cat"></select>
+    </div>
+    <label class="f">Fecha</label>
+    <input type="date" id="m-date">
+    <div class="foot">
+      <button class="btn" data-close>Cancelar</button>
+      <button class="btn primary" id="m-save">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hoja: recomendación de ahorro -->
+<div class="sheet-bg" id="sheet-rec">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>🐷 Recomendación de ahorro</h3>
+    <p class="muted" id="rec-text" style="margin:4px 0 8px"></p>
+    <div class="big-amount num" id="rec-amount" style="color:var(--ahorro)"></div>
+    <label class="f">Cantidad a pasar a Ahorro</label>
+    <input class="amount num" id="rec-input" type="text" inputmode="decimal">
+    <label class="f">Desde</label>
+    <div class="chips" id="rec-from"></div>
+    <p class="note">Solo es una recomendación. No se mueve nada si no pulsas «Pasar a Ahorro».</p>
+    <div class="foot">
+      <button class="btn" data-close>Ahora no</button>
+      <button class="btn primary" id="rec-go" style="background:var(--ahorro);border-color:var(--ahorro)">Pasar a Ahorro</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Datos ----------
+  var KEY = "banco-maria-v1";
+  var ACCS = {
+    efectivo:  { name: "Efectivo",         short: "Efectivo",  icon: "💶" },
+    corriente: { name: "Cuenta corriente", short: "Corriente", icon: "🏦" },
+    ahorro:    { name: "Ahorro",           short: "Ahorro",    icon: "🐷" }
+  };
+  var ACC_IDS = ["efectivo", "corriente", "ahorro"];
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function defaults() {
+    return {
+      version: 1,
+      settings: {
+        savePct: 60,
+        categories: [
+          { id: uid(), name: "Comida y casa", pct: 30 },
+          { id: uid(), name: "Regalos",       pct: 20 },
+          { id: uid(), name: "Ocio",          pct: 20 },
+          { id: uid(), name: "Transporte",    pct: 15 },
+          { id: uid(), name: "Otros",         pct: 15 }
+        ],
+        pendingReset: 0 // cantidad (céntimos) descontada a mano del pendiente
+      },
+      movements: []
+    };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return defaults();
+      var d = JSON.parse(raw);
+      if (!d || !d.settings || !Array.isArray(d.movements)) return defaults();
+      if (typeof d.settings.pendingReset !== "number") d.settings.pendingReset = 0;
+      return d;
+    } catch (e) { return defaults(); }
+  }
+  var state = load();
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+  // ---------- Utilidades ----------
+  var fmt = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+  function money(c) { return fmt.format((c || 0) / 100); }
+  function parseMoney(s) {
+    if (s == null) return NaN;
+    s = String(s).replace(/€|\s/g, "");
+    if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
+    var n = parseFloat(s);
+    if (!isFinite(n)) return NaN;
+    return Math.round(n * 100);
+  }
+  function toInput(c) { return (c / 100).toFixed(2).replace(".", ","); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
+  function todayISO() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+  function niceDate(iso) {
+    var d = new Date(iso + "T12:00:00");
+    return d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: (d.getFullYear() === new Date().getFullYear() ? undefined : "numeric") });
+  }
+  var $ = function (id) { return document.getElementById(id); };
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200);
+  }
+
+  // ---------- Cálculos ----------
+  // Recorre los movimientos en el orden en que se crearon.
+  function compute() {
+    var bal = { efectivo: 0, corriente: 0, ahorro: 0 };
+    var pending = 0;
+    state.movements.forEach(function (m) {
+      if (m.type === "ingreso") {
+        bal[m.account] += m.amount;
+        if (m.account !== "ahorro") pending += (m.rec || 0);
+      } else if (m.type === "gasto") {
+        bal[m.account] -= m.amount;
+      } else if (m.type === "traspaso") {
+        bal[m.account] -= m.amount;
+        bal[m.to] += m.amount;
+        if (m.to === "ahorro" && m.account !== "ahorro") pending = Math.max(0, pending - m.amount);
+      } else if (m.type === "ajuste") {
+        bal[m.account] += m.amount; // puede ser negativo
+      }
+    });
+    pending = Math.max(0, pending - (state.settings.pendingReset || 0));
+    var spendable = bal.efectivo + bal.corriente;
+    var usable = Math.max(0, spendable - pending);
+    return { bal: bal, pending: pending, spendable: spendable, usable: usable, total: bal.efectivo + bal.corriente + bal.ahorro };
+  }
+
+  // ---------- Pintar ----------
+  function setAmount(el, c) { el.textContent = money(c); el.classList.toggle("neg", c < 0); }
+
+  var TYPE_UI = {
+    ingreso:  { sign: "+", color: "var(--ok)" },
+    gasto:    { sign: "−", color: "var(--danger)" },
+    traspaso: { sign: "",  color: "var(--muted)" },
+    ajuste:   { sign: "",  color: "var(--muted)" }
+  };
+
+  function catName(id) {
+    var c = state.settings.categories.filter(function (x) { return x.id === id; })[0];
+    return c ? c.name : "";
+  }
+
+  function moveRow(m) {
+    var title, sub, val, icBg, icon;
+    var accColor = "var(--" + m.account + ")";
+    if (m.type === "traspaso") {
+      title = m.concept || ("Traspaso a " + ACCS[m.to].short);
+      sub = ACCS[m.account].short + " → " + ACCS[m.to].short;
+      val = money(m.amount); icBg = "var(--" + m.to + ")"; icon = "⇄";
+    } else if (m.type === "ajuste") {
+      title = m.concept || "Ajuste de saldo";
+      sub = ACCS[m.account].short;
+      val = (m.amount >= 0 ? "+" : "−") + money(Math.abs(m.amount)); icBg = "var(--muted)"; icon = "✎";
+    } else {
+      title = m.concept || (m.type === "ingreso" ? "Ingreso" : "Gasto");
+      sub = ACCS[m.account].short + (m.category ? " · " + catName(m.category) : "");
+      val = TYPE_UI[m.type].sign + money(m.amount); icBg = accColor; icon = ACCS[m.account].icon;
+    }
+    var vColor = m.type === "ingreso" ? "var(--ok)" : (m.type === "gasto" ? "var(--danger)" : "var(--text)");
+    return '<div class="item">' +
+      '<div class="ic" style="background:' + icBg + '">' + icon + '</div>' +
+      '<div class="main"><div class="t">' + esc(title) + '</div><div class="s">' + esc(sub) + ' · ' + niceDate(m.date) + '</div></div>' +
+      '<div class="v num" style="color:' + vColor + '">' + val + '</div>' +
+      '<button class="del" data-del="' + m.id + '" aria-label="Borrar">✕</button>' +
+    '</div>';
+  }
+
+  function sortedMoves() {
+    return state.movements.map(function (m, i) { return { m: m, i: i }; })
+      .sort(function (a, b) { return a.m.date < b.m.date ? 1 : a.m.date > b.m.date ? -1 : b.i - a.i; })
+      .map(function (x) { return x.m; });
+  }
+
+  function render() {
+    var c = compute();
+    setAmount($("t-total"), c.total);
+    setAmount($("b-efectivo"), c.bal.efectivo);
+    setAmount($("b-corriente"), c.bal.corriente);
+    setAmount($("b-ahorro"), c.bal.ahorro);
+
+    // Aviso de ahorro pendiente
+    var pb = $("pending-banner");
+    if (c.pending > 0) {
+      pb.innerHTML = '<div class="banner"><strong>🐷 Te recomiendo pasar ' + money(c.pending) + ' a Ahorro</strong>' +
+        '<span class="muted" style="font-size:14px">Es el ' + state.settings.savePct + ' % de lo que has ingresado y aún no has ahorrado.</span>' +
+        '<div class="row"><button class="btn small primary" id="pb-go" style="background:var(--ahorro);border-color:var(--ahorro)">Ahorrar ahora</button></div></div>';
+      $("pb-go").onclick = function () { openRec(c.pending, null, null); };
+    } else pb.innerHTML = "";
+
+    // Últimos
+    var moves = sortedMoves();
+    $("recent").innerHTML = moves.length
+      ? moves.slice(0, 5).map(moveRow).join("")
+      : '<div class="empty">Aún no hay movimientos.<br>Empieza con «＋ Ingreso» o pon tus saldos en Ajustes.</div>';
+
+    // Todos, agrupados por mes
+    var html = "", lastKey = "";
+    moves.forEach(function (m) {
+      var key = m.date.slice(0, 7);
+      if (key !== lastKey) {
+        if (lastKey) html += "</div>";
+        var d = new Date(m.date + "T12:00:00");
+        var label = d.toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+        html += '<h2 class="section">' + label + '</h2><div class="card list">';
+        lastKey = key;
+      }
+      html += moveRow(m);
+    });
+    if (lastKey) html += "</div>";
+    $("all-moves").innerHTML = html || '<div class="card empty">Aún no hay movimientos.</div>';
+
+    renderReparto(c);
+    renderAjustes(c);
+  }
+
+  var editingCats = false;
+  function renderReparto(c) {
+    setAmount($("r-usable"), c.usable);
+    $("r-explain").innerHTML = "Efectivo + Corriente (" + money(c.spendable) + ")" +
+      (c.pending > 0 ? "<br>menos lo pendiente de ahorrar (" + money(c.pending) + ")" : "") +
+      "<br>El Ahorro no cuenta: no se toca.";
+
+    var cats = state.settings.categories;
+    var sum = cats.reduce(function (a, x) { return a + (Number(x.pct) || 0); }, 0);
+    $("cat-edit-toggle").textContent = editingCats ? "Listo" : "Editar";
+
+    if (!editingCats) {
+      $("cats").innerHTML = cats.length ? cats.map(function (x) {
+        var amt = Math.floor(c.usable * (Number(x.pct) || 0) / 100);
+        return '<div class="cat"><div class="n">' + esc(x.name) + '</div><div class="a num">' + money(amt) + '</div>' +
+          '<div class="p">' + (Number(x.pct) || 0) + ' %</div>' +
+          '<div class="bar"><span style="width:' + Math.min(100, Number(x.pct) || 0) + '%"></span></div></div>';
+      }).join("") : '<div class="empty">No hay categorías. Pulsa «Editar» para añadir.</div>';
+    } else {
+      $("cats").innerHTML = cats.map(function (x) {
+        return '<div class="edit-row" data-id="' + x.id + '">' +
+          '<input type="text" class="ce-name" value="' + esc(x.name) + '" maxlength="30" placeholder="Nombre">' +
+          '<div class="pct-wrap"><input type="number" class="ce-pct" value="' + (Number(x.pct) || 0) + '" min="0" max="100" step="1" inputmode="numeric"></div>' +
+          '<button class="del btn ghost" data-cat-del="' + x.id + '" aria-label="Quitar">✕</button></div>';
+      }).join("") + '<div style="padding:10px 12px"><button class="btn small block" id="cat-add">＋ Añadir categoría</button></div>';
+    }
+
+    var rest = 100 - sum, msg;
+    if (sum > 100) msg = '<p class="warn" style="text-align:center">Los porcentajes suman ' + sum + ' %. Bájalos hasta 100 %.</p>';
+    else if (rest > 0) msg = '<p class="note" style="text-align:center">Sin asignar: ' + rest + ' % (' + money(Math.floor(c.usable * rest / 100)) + ')</p>';
+    else msg = '<p class="note" style="text-align:center">Reparto completo: 100 %</p>';
+    $("cat-sum").innerHTML = msg;
+  }
+
+  var adjAcc = "efectivo";
+  function renderAjustes(c) {
+    var pctEl = $("s-pct");
+    if (document.activeElement !== pctEl) pctEl.value = state.settings.savePct;
+    $("s-pending").textContent = money(c.pending) + " recomendados que aún no has pasado";
+    $("adj-chips").innerHTML = chipsHTML(adjAcc, c.bal);
+  }
+
+  function chipsHTML(selected, bal, exclude) {
+    return ACC_IDS.filter(function (a) { return a !== exclude; }).map(function (a) {
+      return '<button type="button" class="chip ' + a + (a === selected ? " on" : "") + '" data-acc="' + a + '">' +
+        ACCS[a].short + (bal ? '<small class="num">' + money(bal[a]) + '</small>' : "") + '</button>';
+    }).join("");
+  }
+
+  // ---------- Pestañas ----------
+  var TITLES = { resumen: "Resumen", movimientos: "Movimientos", reparto: "Reparto", ajustes: "Ajustes" };
+  function showTab(t) {
+    document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("active", v.id === "v-" + t); });
+    document.querySelectorAll("nav.tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === t); });
+    $("title").textContent = TITLES[t];
+    if (t !== "reparto" && editingCats) { editingCats = false; render(); }
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("nav.tabs button").forEach(function (b) { b.onclick = function () { showTab(b.dataset.tab); }; });
+
+  // ---------- Hojas ----------
+  function openSheet(id) { $(id).classList.add("open"); }
+  function closeSheet(id) { $(id).classList.remove("open"); }
+  document.querySelectorAll(".sheet-bg").forEach(function (bg) {
+    bg.addEventListener("click", function (e) { if (e.target === bg || e.target.hasAttribute("data-close")) closeSheet(bg.id); });
+  });
+
+  // ---------- Nuevo movimiento ----------
+  var mv = { type: "ingreso", account: null, to: null };
+
+  function openMove(type) {
+    mv = { type: type, account: null, to: null };
+    $("m-amount").value = "";
+    $("m-concept").value = "";
+    $("m-date").value = todayISO();
+    var opts = '<option value="">— Ninguna —</option>' + state.settings.categories.map(function (x) {
+      return '<option value="' + x.id + '">' + esc(x.name) + '</option>';
+    }).join("");
+    $("m-cat").innerHTML = opts;
+    paintMove();
+    openSheet("sheet-move");
+    setTimeout(function () { $("m-amount").focus(); }, 60);
+  }
+
+  function paintMove() {
+    var bal = compute().bal;
+    document.querySelectorAll("#m-type button").forEach(function (b) { b.classList.toggle("on", b.dataset.type === mv.type); });
+    $("m-acc-label").textContent = mv.type === "ingreso" ? "¿En qué cuenta entra?" : mv.type === "gasto" ? "¿De qué cuenta sale?" : "¿Desde qué cuenta?";
+    $("m-acc").innerHTML = chipsHTML(mv.account, bal);
+    $("m-to-wrap").hidden = mv.type !== "traspaso";
+    if (mv.type === "traspaso") {
+      if (mv.to === mv.account) mv.to = null;
+      $("m-to").innerHTML = chipsHTML(mv.to, bal);
+    }
+    $("m-cat-wrap").hidden = mv.type !== "gasto";
+    var w = "";
+    if (mv.account === "ahorro" && (mv.type === "gasto" || mv.type === "traspaso"))
+      w = '<p class="warn">⚠ Vas a sacar dinero del Ahorro, que debería ser intocable.</p>';
+    $("m-warn").innerHTML = w;
+    var saveBtn = $("m-save");
+    saveBtn.className = "btn " + (mv.type === "ingreso" ? "in" : mv.type === "gasto" ? "out" : "primary");
+    saveBtn.textContent = mv.type === "ingreso" ? "Guardar ingreso" : mv.type === "gasto" ? "Guardar gasto" : "Guardar traspaso";
+  }
+
+  $("m-type").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    mv.type = b.dataset.type; paintMove();
+  });
+  $("m-acc").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-acc]"); if (!b) return;
+    mv.account = b.dataset.acc; paintMove();
+  });
+  $("m-to").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-acc]"); if (!b) return;
+    if (b.dataset.acc === mv.account) { toast("Elige una cuenta distinta"); return; }
+    mv.to = b.dataset.acc; paintMove();
+  });
+
+  $("m-save").onclick = function () {
+    var amount = parseMoney($("m-amount").value);
+    if (!(amount > 0)) { toast("Escribe una cantidad"); $("m-amount").focus(); return; }
+    if (!mv.account) { toast("Elige la cuenta"); return; }
+    if (mv.type === "traspaso" && !mv.to) { toast("Elige la cuenta de destino"); return; }
+    var date = $("m-date").value || todayISO();
+    var m = { id: uid(), type: mv.type, amount: amount, account: mv.account, date: date, concept: $("m-concept").value.trim() };
+    if (mv.type === "traspaso") m.to = mv.to;
+    if (mv.type === "gasto" && $("m-cat").value) m.category = $("m-cat").value;
+    var rec = 0;
+    if (mv.type === "ingreso" && mv.account !== "ahorro") {
+      rec = Math.round(amount * (Number(state.settings.savePct) || 0) / 100);
+      m.rec = rec;
+    }
+    state.movements.push(m);
+    save();
+    closeSheet("sheet-move");
+    render();
+    if (rec > 0) openRec(rec, mv.account, amount);
+    else toast("Guardado");
+  };
+
+  // ---------- Recomendación de ahorro ----------
+  var recFrom = "corriente";
+  function openRec(amount, from, income) {
+    var c = compute();
+    if (from) recFrom = from;
+    else recFrom = c.bal.corriente >= c.bal.efectivo ? "corriente" : "efectivo";
+    $("rec-text").textContent = income
+      ? "Has ingresado " + money(income) + " en " + ACCS[from].name + ". Con tu " + state.settings.savePct + " % de ahorro, te recomiendo pasar:"
+      : "Tienes pendiente de pasar a Ahorro:";
+    $("rec-amount").textContent = money(amount);
+    $("rec-input").value = toInput(amount);
+    paintRecFrom();
+    openSheet("sheet-rec");
+  }
+  function paintRecFrom() {
+    $("rec-from").innerHTML = chipsHTML(recFrom, compute().bal, "ahorro");
+    $("rec-from").style.gridTemplateColumns = "1fr 1fr";
+  }
+  $("rec-from").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-acc]"); if (!b) return;
+    recFrom = b.dataset.acc; paintRecFrom();
+  });
+  $("rec-go").onclick = function () {
+    var amount = parseMoney($("rec-input").value);
+    if (!(amount > 0)) { toast("Escribe una cantidad"); return; }
+    state.movements.push({ id: uid(), type: "traspaso", amount: amount, account: recFrom, to: "ahorro", date: todayISO(), concept: "Ahorro" });
+    save();
+    closeSheet("sheet-rec");
+    render();
+    toast(money(amount) + " pasados a Ahorro 🐷");
+  };
+
+  // ---------- Botones de nuevo ----------
+  document.querySelectorAll("[data-new]").forEach(function (b) { b.onclick = function () { openMove(b.dataset.new); }; });
+
+  // ---------- Borrar movimiento ----------
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-del]"); if (!b) return;
+    var m = state.movements.filter(function (x) { return x.id === b.dataset.del; })[0];
+    if (!m) return;
+    if (!confirm("¿Borrar este movimiento de " + money(Math.abs(m.amount)) + "?")) return;
+    state.movements = state.movements.filter(function (x) { return x.id !== m.id; });
+    save(); render(); toast("Movimiento borrado");
+  });
+
+  // ---------- Reparto: edición ----------
+  $("cat-edit-toggle").onclick = function () { editingCats = !editingCats; render(); };
+  $("cats").addEventListener("input", function (e) {
+    var row = e.target.closest(".edit-row"); if (!row) return;
+    var cat = state.settings.categories.filter(function (x) { return x.id === row.dataset.id; })[0];
+    if (!cat) return;
+    if (e.target.classList.contains("ce-name")) cat.name = e.target.value;
+    if (e.target.classList.contains("ce-pct")) {
+      var v = Math.round(Number(e.target.value)); cat.pct = isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
+    }
+    save();
+    renderSumOnly();
+  });
+  function renderSumOnly() {
+    // repinta solo el total para no perder el foco del campo que se edita
+    var c = compute();
+    var cats = state.settings.categories;
+    var sum = cats.reduce(function (a, x) { return a + (Number(x.pct) || 0); }, 0);
+    var rest = 100 - sum;
+    $("cat-sum").innerHTML = sum > 100
+      ? '<p class="warn" style="text-align:center">Los porcentajes suman ' + sum + ' %. Bájalos hasta 100 %.</p>'
+      : rest > 0 ? '<p class="note" style="text-align:center">Sin asignar: ' + rest + ' % (' + money(Math.floor(c.usable * rest / 100)) + ')</p>'
+      : '<p class="note" style="text-align:center">Reparto completo: 100 %</p>';
+  }
+  $("cats").addEventListener("click", function (e) {
+    var d = e.target.closest("[data-cat-del]");
+    if (d) {
+      state.settings.categories = state.settings.categories.filter(function (x) { return x.id !== d.dataset.catDel; });
+      save(); render(); return;
+    }
+    if (e.target.id === "cat-add") {
+      state.settings.categories.push({ id: uid(), name: "", pct: 0 });
+      save(); render();
+      var names = document.querySelectorAll(".ce-name"); if (names.length) names[names.length - 1].focus();
+    }
+  });
+
+  // ---------- Ajustes ----------
+  $("s-pct").addEventListener("change", function () {
+    var v = Math.round(Number(this.value));
+    if (!isFinite(v)) v = 0;
+    state.settings.savePct = Math.max(0, Math.min(100, v));
+    this.value = state.settings.savePct;
+    save(); render(); toast("Ahorro recomendado: " + state.settings.savePct + " %");
+  });
+  $("s-pending-reset").onclick = function () {
+    var c = compute();
+    if (c.pending <= 0) { toast("No hay nada pendiente"); return; }
+    if (!confirm("¿Olvidar los " + money(c.pending) + " pendientes de ahorrar? No se mueve dinero.")) return;
+    state.settings.pendingReset = (state.settings.pendingReset || 0) + c.pending;
+    save(); render(); toast("Pendiente puesto a 0");
+  };
+  $("adj-chips").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-acc]"); if (!b) return;
+    adjAcc = b.dataset.acc; render();
+  });
+  $("adj-save").onclick = function () {
+    var real = parseMoney($("adj-amount").value);
+    if (!isFinite(real)) { toast("Escribe el saldo real"); return; }
+    var cur = compute().bal[adjAcc];
+    var delta = real - cur;
+    if (delta === 0) { toast("El saldo ya es ese"); return; }
+    state.movements.push({ id: uid(), type: "ajuste", amount: delta, account: adjAcc, date: todayISO(), concept: "Ajuste de saldo" });
+    save(); $("adj-amount").value = ""; render();
+    toast(ACCS[adjAcc].name + ": " + money(real));
+  };
+
+  $("exp").onclick = function () {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "banco-maria-" + todayISO() + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+  $("imp").onclick = function () { $("imp-file").click(); };
+  $("imp-file").onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var d = JSON.parse(r.result);
+        if (!d || !d.settings || !Array.isArray(d.movements)) throw new Error("formato");
+        if (!confirm("Esto sustituye todos los datos actuales por los de la copia. ¿Seguir?")) return;
+        if (typeof d.settings.pendingReset !== "number") d.settings.pendingReset = 0;
+        state = d; save(); render(); toast("Copia restaurada");
+      } catch (e) { alert("Ese archivo no es una copia válida de Banco María."); }
+    };
+    r.readAsText(f);
+    this.value = "";
+  };
+  $("wipe").onclick = function () {
+    if (!confirm("¿Borrar TODOS los movimientos y ajustes? No se puede deshacer.")) return;
+    if (!confirm("¿Seguro del todo?")) return;
+    state = defaults(); save(); render(); toast("Datos borrados");
+  };
+
+  // ---------- Inicio ----------
+  $("today").textContent = new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+  render();
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
